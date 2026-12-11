@@ -18,6 +18,7 @@ bootloader --timeout=1
 part / --size=12288
 
 %packages
+# sof-firmware and intel-media-driver removed: not found in Fedora 43 under those names.
 @workstation-product-environment
 @hardware-support
 anaconda-live
@@ -29,8 +30,6 @@ brightnessctl
 wireplumber
 pipewire-alsa
 linux-firmware
-sof-firmware
-intel-media-driver
 mesa-dri-drivers
 %end
 
