@@ -1,0 +1,75 @@
+# Snow OS installable live image (Fedora). build-snow-os.sh replaces @SNOW_HTML@.
+# The live desktop includes the Anaconda installer ("Install to Hard Drive").
+
+lang en_US.UTF-8
+keyboard --vckeymap=us --xlayouts='us'
+timezone UTC --utc
+network --bootproto=dhcp --device=link --activate --onboot=yes
+selinux --enforcing
+firewall --enabled
+services --enabled=NetworkManager,bluetooth
+rootpw --lock
+user --name=snow --groups=wheel,audio,video --password=snowos --plaintext --gecos="Snow OS"
+
+url --mirrorlist=https://mirrors.fedoraproject.org/mirrorlist?repo=fedora-$releasever&arch=$basearch
+repo --name=fedora --mirrorlist=https://mirrors.fedoraproject.org/mirrorlist?repo=fedora-$releasever&arch=$basearch
+
+bootloader --timeout=1
+part / --size=12288
+
+%packages
+@workstation-product-environment
+@hardware-support
+anaconda-live
+chromium
+cage
+NetworkManager-wifi
+bluez
+brightnessctl
+wireplumber
+pipewire-alsa
+linux-firmware
+sof-firmware
+intel-media-driver
+mesa-dri-drivers
+%end
+
+%post --nochroot
+install -D -m 0644 @SNOW_HTML@ "$INSTALL_ROOT/usr/share/snow-os/snow-os.html"
+%end
+
+%post
+sed -i -e 's/^NAME=.*/NAME="Snow OS"/' -e 's/^PRETTY_NAME=.*/PRETTY_NAME="Snow OS"/' /usr/lib/os-release
+mkdir -p /usr/share/wayland-sessions /usr/share/applications /var/lib/AccountsService/users
+cat > /usr/bin/snow-os-app <<'SNOWAPP'
+#!/bin/sh
+exec /usr/bin/chromium-browser --no-first-run --disable-infobars --disable-translate --user-data-dir="$HOME/.config/snow-os-browser" --app=file:///usr/share/snow-os/snow-os.html "$@"
+SNOWAPP
+cat > /usr/bin/snow-os-session <<'SNOWSESS'
+#!/bin/sh
+exec /usr/bin/cage -s -- /usr/bin/snow-os-app
+SNOWSESS
+chmod 0755 /usr/bin/snow-os-app /usr/bin/snow-os-session
+cat > /usr/share/wayland-sessions/snow-os.desktop <<'SNOWDESK'
+[Desktop Entry]
+Name=Snow OS
+Comment=Snow OS desktop
+Exec=/usr/bin/snow-os-session
+Type=Application
+DesktopNames=SnowOS
+SNOWDESK
+cat > /usr/share/applications/snow-os.desktop <<'SNOWAPPDESK'
+[Desktop Entry]
+Name=Snow OS
+Comment=Open the Snow OS desktop
+Exec=/usr/bin/snow-os-app
+Icon=computer
+Type=Application
+Categories=System;
+SNOWAPPDESK
+cat > /var/lib/AccountsService/users/snow <<'SNOWACC'
+[User]
+Session=snow-os
+XSession=snow-os
+SNOWACC
+%end
