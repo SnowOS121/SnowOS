@@ -1,0 +1,40 @@
+name: Build Snow OS ISO
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space on the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - name: Confirm the Snow OS files are present
+        run: |
+          for f in snow-os.html build-snow-os.sh snow-os-installable.ks.in TESTING.md; do
+            test -f "$f" || { echo "Missing $f"; exit 1; }
+          done
+
+      - name: Build the ISO inside Fedora 43
+        run: |
+          docker run --rm --privileged \
+            -v "$GITHUB_WORKSPACE:/work" -w /work \
+            fedora:43 \
+            bash -c "dnf -y install sudo && chmod +x build-snow-os.sh && ./build-snow-os.sh 43"
+
+      - name: Upload the ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: snow-os-iso
+          path: out/*.iso
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
